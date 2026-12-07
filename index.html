@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Overclock Mission Control</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* VOICE  a private command deck for one operator; show-off sci-fi where every moving part is a real reading
+   IDEA   an overclocking rig's monitoring software: boot, alerts, a phosphor scope, a target radar, a viewer grid, a shell
+   PICTURE the retention scope (viewers left at each stage, traced by a sweeping beam, a LEAK marker where they fall off)
+   COLOUR graphite ground, ice ink, heat red-orange for critical and Chess, amber for warnings and Gaines, coolant cyan for Flashlight
+   TYPE   Space Grotesk for headings, JetBrains Mono for every readout
+   LAYOUT sidebar + command bar + 12-column panel grid on a laptop; on a phone the sidebar is a top strip and panels stack */
+:root{color-scheme:dark;--bg:#06080b;--p:#0c1015;--p2:#11171e;--ln:#1c2631;--ink:#dfe7ef;--dim:#8494a5;--heat:#ff4d2e;--amb:#ffc34d;--cool:#3ee6c4;--acc:var(--cool);--mono:"JetBrains Mono",ui-monospace,Menlo,monospace;--spd:1}
+body.oc{--acc:var(--heat);--spd:.4}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Space Grotesk",system-ui,sans-serif;overflow-x:clip}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background:linear-gradient(var(--ln) 1px,transparent 1px) 0 0/32px 32px,linear-gradient(90deg,var(--ln) 1px,transparent 1px) 0 0/32px 32px;opacity:.28;animation:gridmv calc(20s*var(--spd)) linear infinite}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.022) 0 1px,transparent 1px 3px);z-index:90}
+@keyframes gridmv{to{background-position:0 32px,32px 0}}
+button,input{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.boot{position:fixed;inset:0;z-index:100;background:#030405;display:grid;place-items:center;transition:opacity .5s}
+.boot pre{font:13px/1.7 var(--mono);color:var(--cool);margin:0;padding:20px;min-width:min(520px,90vw);white-space:pre-wrap}
+.boot.done{opacity:0;pointer-events:none}
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100%}
+.side{position:sticky;top:0;height:100vh;border-right:1px solid var(--ln);background:rgba(8,11,15,.92);padding:18px 14px;display:flex;flex-direction:column;gap:16px;overflow:auto}
+.brand{display:flex;gap:10px;align-items:center;font-weight:700;line-height:1.2}
+.brand svg{width:30px;height:30px;flex:none}
+.brand small{display:block;font:500 12px var(--mono);color:var(--dim)}
+nav{display:flex;flex-direction:column;gap:2px}
+nav button{display:flex;align-items:center;gap:10px;background:none;border:1px solid transparent;border-radius:6px;padding:8px 10px;text-align:left;cursor:pointer;font:500 14px "Space Grotesk",system-ui,sans-serif;color:var(--dim);min-height:40px}
+nav button:hover{color:var(--ink);background:var(--p2)}
+nav button.on{color:var(--ink);border-color:var(--ln);background:var(--p2)}
+nav i{width:8px;height:8px;border-radius:2px;background:var(--ln)}
+nav .on i{background:var(--acc);box-shadow:0 0 8px var(--acc)}
+.sh{font:600 12px var(--mono);color:var(--dim)}
+.meters{display:grid;gap:11px;font:12px var(--mono);color:var(--dim)}
+.mt div{display:flex;justify-content:space-between;gap:6px}
+.mt b{font-weight:600;white-space:nowrap}
+.mt .tr{position:relative;height:6px;background:#0a0e13;border-radius:3px;margin-top:4px}
+.mt .tr i{display:block;height:100%;border-radius:3px;background:var(--c);box-shadow:0 0 8px var(--c);transform-origin:left;animation:grow 1.4s cubic-bezier(.2,.8,.2,1) both}
+.mt .tr u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);left:var(--g)}
+.ocb{margin-top:auto;border:1px solid var(--heat);background:linear-gradient(180deg,rgba(255,77,46,.18),rgba(255,77,46,.05));color:var(--heat);border-radius:8px;padding:12px;font:600 13px var(--mono);cursor:pointer;letter-spacing:.06em;min-height:44px}
+body.oc .ocb{background:var(--heat);color:#06080b;animation:pulse .6s ease-in-out infinite alternate}
+@keyframes pulse{to{box-shadow:0 0 22px var(--heat)}}
+main{padding:0 0 24px}
+.bar{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:12px clamp(12px,2vw,24px);border-bottom:1px solid var(--ln);background:rgba(6,8,11,.86);backdrop-filter:blur(8px)}
+.bar h1{font-size:20px;margin:0;letter-spacing:-.01em;white-space:nowrap}
+.bar h1 span{color:var(--dim);font:500 12px var(--mono);margin-left:8px}
+.cmd{flex:1 1 240px;display:flex;align-items:center;gap:8px;border:1px solid var(--ln);background:var(--p);border-radius:8px;padding:0 10px;min-height:40px}
+.cmd b{color:var(--acc);font:600 14px var(--mono)}
+.cmd input{flex:1;background:none;border:0;outline:0;font:16px var(--mono);padding:8px 0}
+.cmd kbd{font:12px var(--mono);color:var(--dim);border:1px solid var(--ln);border-radius:4px;padding:1px 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;font:600 12px var(--mono)}
+.chip{display:flex;align-items:center;gap:6px;padding:5px 9px;border:1px solid var(--ln);border-radius:99px;background:var(--p);white-space:nowrap}
+.chip i{width:7px;height:7px;border-radius:50%;background:var(--cool);box-shadow:0 0 8px var(--cool)}
+.tick{overflow:hidden;border-bottom:1px solid var(--ln);font:12px var(--mono);color:var(--dim);white-space:nowrap}
+.tick div{display:inline-block;padding:6px 0;animation:mq calc(50s*var(--spd)) linear infinite}
+.tick b{color:var(--ink)}.tick em{font-style:normal;color:var(--heat)}
+@keyframes mq{to{transform:translateX(-50%)}}
+.deck{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px;padding:14px clamp(12px,2vw,24px)}
+.s4{grid-column:span 4}.s5{grid-column:span 5}.s7{grid-column:span 7}.s12{grid-column:span 12}
+.pan{position:relative;background:linear-gradient(180deg,var(--p2),var(--p));border:1px solid var(--ln);border-radius:10px;padding:14px 16px;overflow:hidden;display:flex;flex-direction:column;transition:border-color .3s}
+.pan.ping{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc),0 0 24px color-mix(in srgb,var(--acc) 35%,transparent)}
+.pan::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(240px circle at var(--mx,-300px) var(--my,-300px),color-mix(in srgb,var(--acc) 14%,transparent),transparent 70%)}
+.pan::after{content:"";position:absolute;left:-40%;top:0;width:40%;height:1px;background:linear-gradient(90deg,transparent,var(--acc),transparent);animation:scanx calc(5s*var(--spd)) linear infinite;animation-delay:var(--dl,0s)}
+@keyframes scanx{to{left:100%}}
+.hd{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:8px}
+.hd h2{font-size:16px;margin:0;font-weight:600}
+.hd span{font:12px var(--mono);color:var(--dim);white-space:nowrap}
+.sig{margin-top:auto;padding-top:10px;font:12.5px/1.5 var(--mono);color:var(--dim)}
+.sig b{color:var(--acc);font-weight:600}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.kpi .l{font:12px var(--mono);color:var(--dim)}
+.kpi .v{font:600 clamp(22px,2.2vw,30px)/1.15 var(--mono);margin:4px 0 2px;white-space:nowrap}
+.kpi .s{font:12px var(--mono);color:var(--dim)}
+.mini{display:flex;gap:4px;align-items:flex-end;height:26px;margin-top:8px}
+.mini i{flex:1;height:var(--h);min-height:2px;background:var(--c);border-radius:2px 2px 0 0;opacity:.85;transform-origin:bottom;animation:growy 1.2s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--dl)}
+@keyframes growy{from{transform:scaleY(0)}}
+.hot{color:var(--heat)}
+.al{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.al li{opacity:0;animation:in .4s ease forwards;animation-delay:var(--dl)}
+@keyframes in{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
+.al button{width:100%;display:grid;grid-template-columns:3.6em minmax(0,1fr) auto;gap:2px 10px;align-items:baseline;text-align:left;background:rgba(6,8,11,.5);border:1px solid var(--ln);border-radius:6px;padding:8px 10px;cursor:pointer;min-height:44px}
+.al button:hover{border-color:var(--dim)}
+.al .lv{font:600 12px var(--mono);text-align:center;border-radius:3px;padding:1px 0}
+.crit{background:var(--heat);color:#06080b;animation:blink 1.2s steps(1) infinite}
+.warn{background:var(--amb);color:#06080b}
+.info{border:1px solid var(--cool);color:var(--cool)}
+.al b{font-weight:600;font-size:14px;line-height:1.3}
+.al small{grid-column:2/4;font:12px/1.45 var(--mono);color:var(--dim)}
+.al em{font:normal 12px var(--mono);color:var(--dim);white-space:nowrap}
+.dial{width:100%;max-width:300px;aspect-ratio:420/440;display:block;margin:0 auto}
+.ring{transition:stroke-dashoffset 1.8s cubic-bezier(.2,.8,.2,1)}
+.hand{transform-origin:210px 218px;animation:spin calc(60s*var(--spd)) linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.leg{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;font:12px var(--mono);color:var(--dim);margin-top:6px}
+.leg b{color:var(--ink)}
+.leg i,.vid i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+.cv{position:relative;height:260px}
+.cv.sm{height:230px}
+#scope-p .cv{flex:1;min-height:260px;height:auto}
+.cv canvas{position:absolute;inset:0;width:100%;height:100%}
+.lock{font:600 13px var(--mono);color:var(--ink);min-height:2.9em;margin-top:6px}
+.lock span{color:var(--acc)}
+.vg{width:100%;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;max-width:260px;margin:4px auto 0}
+.vg i{aspect-ratio:1;border-radius:3px;background:#16202a;transition:background .25s,box-shadow .25s}
+.vg i.on{background:var(--c);box-shadow:0 0 6px var(--c)}
+.vgl{font:600 13px var(--mono);text-align:center;margin-top:10px;min-height:2.9em}
+.vgl b{font-size:22px;color:var(--c)}
+.mx{width:100%;border-collapse:separate;border-spacing:4px;font:12px var(--mono)}
+.mx th{font-weight:600;color:var(--dim);padding:2px;text-align:center}
+.mx th:first-child{text-align:left}
+.mx td{text-align:center;border-radius:5px;padding:9px 4px;font-weight:600;white-space:nowrap}
+.mx td:first-child{text-align:left;font:600 13px "Space Grotesk",system-ui,sans-serif;padding-left:2px}
+.ok{background:color-mix(in srgb,var(--cool) 18%,transparent);color:var(--cool)}
+.gap{background:color-mix(in srgb,var(--amb) 15%,transparent);color:var(--amb);outline:1px dashed var(--amb);animation:gp calc(1.6s*var(--spd)) ease-in-out infinite alternate}
+@keyframes gp{to{background:color-mix(in srgb,var(--amb) 32%,transparent)}}
+.qd{color:var(--dim);background:repeating-linear-gradient(45deg,#16202a 0 6px,#0f161d 6px 12px);background-size:17px 17px;animation:stripe calc(1s*var(--spd)) linear infinite}
+@keyframes stripe{to{background-position:17px 0}}
+.vid{font:600 13px "Space Grotesk",system-ui,sans-serif;margin:10px 0 3px;display:flex;align-items:center}
+.stk{display:flex;height:22px;border-radius:4px;overflow:hidden;border:1px solid var(--ln);font:600 12px var(--mono)}
+.stk span{min-width:max-content;display:flex;align-items:center;padding:0 7px;white-space:nowrap;color:#06080b;transform-origin:left;animation:grow 1.3s cubic-bezier(.2,.8,.2,1) both}
+@keyframes grow{from{transform:scaleX(0)}}
+.mult{font:12px var(--mono);color:var(--dim);margin-top:3px}
+.scroll{overflow-x:auto}
+table.ht{border-collapse:collapse;width:100%;font:12px var(--mono)}
+.ht th{font-weight:600;color:var(--dim);text-align:right;padding:6px 8px;border-bottom:1px solid var(--ln);white-space:nowrap}
+.ht th:first-child,.ht td:first-child{text-align:left}
+.ht td{padding:3px;text-align:right}
+.ht td:first-child{padding:6px 8px;white-space:nowrap;font:13px "Space Grotesk",system-ui,sans-serif}
+.cell{display:block;padding:8px;border-radius:4px;color:#06080b;font-weight:600;white-space:nowrap}
+.term{font:12.5px/1.65 var(--mono);background:#030506;border:1px solid var(--ln);border-radius:8px;padding:12px;height:300px;overflow:auto}
+.term p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.term .c{color:var(--acc)}.term .g{color:var(--cool)}.term .w{color:var(--amb)}.term .x{color:var(--heat)}.term .d{color:var(--dim)}
+.cur::after{content:"█";color:var(--acc);animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:.25}}
+.foot{font:12px var(--mono);color:var(--dim);padding:0 clamp(12px,2vw,24px)}
+@media(max-width:1180px){.s4,.s5{grid-column:span 6}.s7{grid-column:span 12}.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:860px){.app{grid-template-columns:minmax(0,1fr)}.side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px 14px;border-right:0;border-bottom:1px solid var(--ln)}nav{flex-direction:row;overflow-x:auto;width:100%}nav button{flex:none}.meters{grid-template-columns:repeat(2,minmax(0,1fr));width:100%}.sh{width:100%}.ocb{margin:0}.bar{position:static}}
+@media(max-width:640px){.deck>*{grid-column:span 12}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.boot{display:none}.al li{opacity:1}}
+</style>
+</head>
+<body>
+<div class="boot" id="boot" aria-hidden="true"><pre id="bl"></pre></div>
+<div class="app">
+<aside class="side">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="13" y="1" width="6" height="4" rx="1" fill="#ff4d2e"/><circle cx="16" cy="18" r="12" fill="none" stroke="#dfe7ef" stroke-width="2.5"/><path d="M16 18 L16 10" stroke="#ff4d2e" stroke-width="2.5" stroke-linecap="round"/><path d="M16 18 L21 21" stroke="#3ee6c4" stroke-width="2" stroke-linecap="round"/></svg>
+    <div>Overclock OS<small>v4.4.0 // command deck</small></div>
+  </div>
+  <nav id="nav"></nav>
+  <div class="sh">Format health vs our goals</div>
+  <div class="meters" id="meters"></div>
+  <button class="ocb" id="ocb" aria-pressed="false">ENGAGE OVERCLOCK</button>
+</aside>
+<main>
+  <header class="bar">
+    <h1>Command deck<span id="up">uptime 00:00:00</span></h1>
+    <label class="cmd"><b>&gt;</b><input id="cmd" placeholder="run a command (try help)" autocomplete="off" spellcheck="false" aria-label="Command"><kbd>/</kbd></label>
+    <div class="chips"><span class="chip"><i></i>YT</span><span class="chip"><i></i>TT</span><span class="chip"><i></i>IG</span><span class="chip" id="clk">--:--:--</span></div>
+  </header>
+  <div class="tick" aria-hidden="true"><div id="tk"></div></div>
+
+  <div class="deck">
+    <section class="s12 kpis" id="overview"></section>
+
+    <section class="pan s5" id="alerts" style="--dl:.3s">
+      <div class="hd"><h2>System alerts</h2><span id="ac"></span></div>
+      <ul class="al" id="al"></ul>
+      <p class="sig">click an alert to jump to the panel that raised it</p>
+    </section>
+    <section class="pan s7" id="scope-p" style="--dl:1s">
+      <div class="hd"><h2>Retention scope</h2><span>viewers left at each stage</span></div>
+      <div class="cv"><canvas id="scope" role="img" aria-label="Viewers left at start, watched and finished, per short"></canvas></div>
+      <p class="sig"><b>▸</b> Openings hold on all three. Gaines bleeds out in the middle (42% watched vs Flashlight's 72%): that's the leak to fix in ep 4.</p>
+    </section>
+
+    <section class="pan s4" style="--dl:.6s">
+      <div class="hd"><h2>Reach core</h2><span>views, YT + TT</span></div>
+      <svg class="dial" id="dial" viewBox="0 0 420 440" role="img" aria-label="Stopwatch dial of total views per short"></svg>
+      <div class="leg" id="leg"></div>
+      <p class="sig"><b>▸</b> Chess is 2/3 of all views, in under a day.</p>
+    </section>
+    <section class="pan s4" id="radar-p" style="--dl:1.4s">
+      <div class="hd"><h2>Opportunity radar</h2><span>near = urgent</span></div>
+      <div class="cv sm"><canvas id="radar" role="img" aria-label="Radar of growth opportunities"></canvas></div>
+      <div class="lock" id="lock" aria-live="off"></div>
+    </section>
+    <section class="pan s4" id="grid-p" style="--dl:2.2s">
+      <div class="hd"><h2>Viewer grid</h2><span>100 people scroll onto it</span></div>
+      <div class="vg" id="vg"></div>
+      <div class="vgl" id="vgl"></div>
+    </section>
+
+    <section class="pan s4" id="matrix" style="--dl:.8s">
+      <div class="hd"><h2>Upload matrix</h2><span>where each short lives</span></div>
+      <table class="mx" id="mx"></table>
+      <p class="sig"><b>▸</b> Flashlight, your best-held short, has two empty slots. Free views: it's already made.</p>
+    </section>
+    <section class="pan s4" id="split-p" style="--dl:1.6s">
+      <div class="hd"><h2>Platform multiplexer</h2><span>TT vs YT views</span></div>
+      <div id="split"></div>
+      <p class="sig"><b>▸</b> TikTok launched Chess 3.6× harder than YouTube. New shorts go to TikTok first.</p>
+    </section>
+    <section class="pan s4" id="traffic" style="--dl:2.4s">
+      <div class="hd"><h2>Traffic source</h2><span>where views came from</span></div>
+      <div id="src"></div>
+      <p class="sig"><b>▸</b> Feed = burst, search = long tail. A name people look up keeps paying.</p>
+    </section>
+
+    <section class="pan s7" id="thermal" style="--dl:.2s">
+      <div class="hd"><h2>Thermal map</h2><span>per 100 views, heat-scaled per column</span></div>
+      <div class="scroll"><table class="ht" id="heat"></table></div>
+      <p class="sig"><b>▸</b> Chess runs 3× Gaines's share rate on TikTok. Shares = people want more of that.</p>
+    </section>
+    <section class="pan s5" id="terminal" style="--dl:1.8s">
+      <div class="hd"><h2>Shell</h2><span>operator@overclock</span></div>
+      <div class="term" id="term" aria-live="polite"></div>
+    </section>
+  </div>
+  <p class="foot">Numbers: YouTube Studio and TikTok Studio, 6 Dec 2026 about 4 PM (YouTube rounds counts over 1,000). Instagram is back on; its numbers aren't pulled yet. Goals and radar placement are our calls, not platform standards.</p>
+</main>
+</div>
+
+<script>
+{
+const V=[
+ {name:"Chess LARP",k:"Chess",c:"#ff4d2e",yt:{v:1300,stay:61.3,avd:48,pct:64.2,likes:28,subs:3},tt:{v:4624,avg:35.91,full:31.3,likes:294,sh:52,sv:39,fol:3},ig:1},
+ {name:"Gaines 2050",k:"Gaines",c:"#ffc34d",yt:{v:1100,stay:61.8,avd:33,pct:42,likes:14,subs:0},tt:{v:548,avg:23.77,full:14.5,likes:38,sh:2,sv:3,fol:0},ig:1},
+ {name:"Flashlight",k:"Flashlight",c:"#3ee6c4",yt:{v:1300,stay:66.6,avd:55,pct:72,likes:25,subs:0},tt:null,ig:0}
+];
+const $=id=>document.getElementById(id);
+const fmt=n=>Math.round(n).toLocaleString("en-US");
+const tot=v=>v.yt.v+(v.tt?v.tt.v:0);
+const sum=f=>V.reduce((a,v)=>a+f(v),0);
+const reach=sum(tot),likes=sum(v=>v.yt.likes+(v.tt?v.tt.likes:0)),shares=sum(v=>v.tt?v.tt.sh+v.tt.sv:0),fol=sum(v=>v.yt.subs+(v.tt?v.tt.fol:0)),stay=sum(v=>v.yt.stay)/V.length;
+const watched=sum(v=>v.yt.pct)/V.length,ttv=sum(v=>v.tt?v.tt.v:0),finish=sum(v=>v.tt?v.tt.full*v.tt.v:0)/ttv,shr=sum(v=>v.tt?v.tt.sh:0)/ttv*100;
+const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+let oc=false;
+const go=id=>{const el=$(id);el.scrollIntoView({behavior:still?"auto":"smooth",block:"center"});el.classList.add("ping");setTimeout(()=>el.classList.remove("ping"),1600)};
+
+// nav
+const NAV=[["overview","Overview"],["alerts","Alerts"],["scope-p","Retention scope"],["radar-p","Opportunity radar"],["matrix","Upload matrix"],["thermal","Thermal map"],["terminal","Shell"]];
+$("nav").innerHTML=NAV.map(([id,l],i)=>`<button data-t="${id}" class="${i?'':'on'}"><i></i>${l}</button>`).join("");
+$("nav").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));go(b.dataset.t)});
+
+// meters: real values against our goals
+const M=[["Hook hold",stay,70,"%","avg stayed, YT"],["Watched",watched,70,"%","avg of video seen, YT"],["Finish",finish,30,"%","full watches, TT"],["Shares",shr,1.5,"/100","per 100 views, TT"]];
+$("meters").innerHTML=M.map(([l,v,g,u,s])=>{const top=g*1.4,c=v>=g?"#3ee6c4":v>=g*.85?"#ffc34d":"#ff4d2e";return `<div class="mt" title="${s}"><div><span>${l}</span><b style="color:${c}">${v.toFixed(u==="%"?1:2)} / ${g}${u}</b></div><div class="tr"><i style="width:${Math.min(v/top,1)*100}%;--c:${c}"></i><u style="--g:${g/top*100}%"></u></div></div>`}).join("");
+
+// KPIs with per-short mini bars (Chess, Gaines, Flashlight)
+const per=f=>V.map(v=>[f(v),v.c]);
+const K=[["Total reach",reach,"","views, YT + TT",per(tot),1],["Likes",likes,"","YT + TT",per(v=>v.yt.likes+(v.tt?v.tt.likes:0))],["Shares + saves",shares,"","TikTok",per(v=>v.tt?v.tt.sh+v.tt.sv:0)],["New followers",fol,"+","subs + follows",per(v=>v.yt.subs+(v.tt?v.tt.fol:0))],["Hook hold",stay,"%","avg stayed, YT",per(v=>v.yt.stay)],["Chess finish rate",31.3,"%","full watches, TT",per(v=>v.tt?v.tt.full:0)]];
+$("overview").innerHTML=K.map(([l,n,u,s,bars,h],i)=>{const m=Math.max(...bars.map(b=>b[0]))||1;return `<div class="pan kpi" style="--dl:${i*.5}s"><div class="l">${l}</div><div class="v ${h?'hot':''}" data-n="${n}" data-u="${u}" data-d="${n%1?1:0}">${u==="+"?"+":""}${n%1?n.toFixed(1):fmt(n)}${u==="%"?"%":""}</div><div class="s">${s}</div><div class="mini" title="Chess, Gaines, Flashlight">${bars.map((b,j)=>`<i style="--h:${b[0]/m*100}%;--c:${b[1]};--dl:${1.8+i*.1+j*.08}s"></i>`).join("")}</div></div>`}).join("");
+
+// alerts
+const AL=[
+ ["crit","Flashlight missing on TikTok + Reels","best-held short (72% watched) · 20 YT views in last 48 h","matrix","matrix"],
+ ["crit","Ep 4 launch route: TikTok first","TT gave Chess 3.6× YT's views · 99.2% from For You","split","split-p"],
+ ["warn","Mid-video leak on Gaines","42% watched vs Flashlight 72% · hooks fine at 61–67%","scope","scope-p"],
+ ["warn","Instagram numbers unread","2 Reels live, unchecked since the ban · Gaines had 58 likes","matrix","matrix"],
+ ["info","Chess is shareable","1.1 shares / 100 views on TT · 3× Gaines · only short with subs","thermal","thermal"],
+ ["info","Search long tail on Gaines","34.8% of TT views from search · names people look up","traffic","traffic"],
+ ["info","Recheck due 8 Dec","Chess YT retention graph not processed yet","shell","terminal"]
+];
+$("al").innerHTML=AL.map(([lv,t,s,src,id],i)=>`<li style="--dl:${2+i*.18}s"><button data-t="${id}"><span class="lv ${lv}">${lv.toUpperCase()}</span><b>${t}</b><em>→ ${src}</em><small>${s}</small></button></li>`).join("");
+$("al").addEventListener("click",e=>{const b=e.target.closest("button");if(b)go(b.dataset.t)});
+$("ac").textContent=`${AL.filter(a=>a[0]==="crit").length} critical · ${AL.filter(a=>a[0]==="warn").length} warning`;
+
+// dial
+const S=7500,cx=210,cy=218;
+let g=`<rect x="196" y="6" width="28" height="16" rx="3" fill="#1c2631"/><rect x="202" y="0" width="16" height="8" rx="2" fill="#ff4d2e"/><circle cx="${cx}" cy="${cy}" r="206" fill="#0a0e13" stroke="#1c2631" stroke-width="2"/>`;
+for(let i=0;i<60;i++){const a=i/60*2*Math.PI,l=i%5?8:16,r1=200,r2=r1-l;g+=`<line x1="${cx+r1*Math.sin(a)}" y1="${cy-r1*Math.cos(a)}" x2="${cx+r2*Math.sin(a)}" y2="${cy-r2*Math.cos(a)}" stroke="${i%5?'#2a3644':'#8494a5'}" stroke-width="${i%5?1:2}"/>`}
+[160,134,108].forEach((r,i)=>{const v=V[i],C=2*Math.PI*r,d=C*Math.min(tot(v)/S,1);
+ g+=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#141c25" stroke-width="16"/><circle class="ring" cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${v.c}" stroke-width="16" stroke-linecap="round" stroke-dasharray="${d} ${C}" stroke-dashoffset="${d}" transform="rotate(-90 ${cx} ${cy})" style="filter:drop-shadow(0 0 6px ${v.c})"/>`});
+g+=`<text x="${cx}" y="${cy-6}" text-anchor="middle" font-family="JetBrains Mono,monospace" font-weight="600" font-size="40" fill="#dfe7ef" id="dn">${fmt(reach)}</text><text x="${cx}" y="${cy+20}" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="13" fill="#8494a5">full ring = ${fmt(S)}</text>`;
+g+=`<g class="hand"><line x1="${cx}" y1="${cy+18}" x2="${cx}" y2="${cy-190}" stroke="#ff4d2e" stroke-width="2"/><circle cx="${cx}" cy="${cy}" r="5" fill="#ff4d2e"/></g>`;
+$("dial").innerHTML=g;
+$("leg").innerHTML=V.map(v=>`<span><i style="background:${v.c}"></i>${v.k} <b>${fmt(tot(v))}</b></span>`).join("");
+
+// upload matrix
+const mrow=(n,c,cells)=>`<tr><td><span style="color:${c}">■</span> ${n}</td>${cells.map(s=>s==="ok"?`<td class="ok">live</td>`:s==="gap"?`<td class="gap">missing</td>`:`<td class="qd">rendering</td>`).join("")}</tr>`;
+$("mx").innerHTML=`<tr><th>Short</th><th>YouTube</th><th>TikTok</th><th>Instagram</th></tr>`+V.map(v=>mrow(v.k,v.c,["ok",v.tt?"ok":"gap",v.ig?"ok":"gap"])).join("")+mrow("Ep 4","#8494a5",["qd","qd","qd"]);
+
+// split
+const mx=Math.max(...V.map(tot));
+$("split").innerHTML=V.map(v=>{const t=v.tt?v.tt.v:0;return `<div class="vid"><i style="background:${v.c}"></i>${v.name}</div><div style="width:${tot(v)/mx*100}%;min-width:9em"><div class="stk">${t?`<span style="flex:${t};background:#3ee6c4">TT ${fmt(t)}</span>`:""}<span style="flex:${v.yt.v};background:#ff4d2e">YT ${fmt(v.yt.v)}</span></div></div><div class="mult">${t?`TikTok ×${(t/v.yt.v).toFixed(1)} of YouTube`:"not on TikTok yet"}</div>`}).join("");
+
+// traffic source
+const seg=(l,p,c)=>`<span style="flex:${p};background:${c}" title="${l} ${p}%">${p>=12?`${l} ${p}%`:""}</span>`;
+const SRC=[["Chess · TikTok",[["For You",99.2,"#3ee6c4"],["other",.8,"#8494a5"]]],["Gaines · TikTok",[["For You",58.9,"#3ee6c4"],["Search",34.8,"#ffc34d"],["other",6.3,"#8494a5"]]],["Gaines · YouTube",[["Feed + other",95.8,"#3ee6c4"],["Search",4.2,"#ffc34d"]]]];
+$("src").innerHTML=SRC.map(([n,s])=>`<div class="vid">${n}</div><div class="stk">${s.map(x=>seg(...x)).join("")}</div><div class="mult">${s.map(x=>`${x[0]} ${x[1]}%`).join(" · ")}</div>`).join("");
+
+// thermal map
+const R=[];V.forEach(v=>{if(v.tt)R.push({n:v.k+" · TT",l:v.tt.likes/v.tt.v*100,s:v.tt.sh/v.tt.v*100,sv:v.tt.sv/v.tt.v*100,f:v.tt.full});R.push({n:v.k+" · YT",l:v.yt.likes/v.yt.v*100,s:null,sv:null,f:v.yt.pct})});
+const cols=[["l","Likes"],["s","Shares"],["sv","Saves"],["f","Finish/watch %"]];
+const heat=t=>`hsl(${190-190*t} 90% ${52+6*t}%)`;
+let h=`<thead><tr><th>Short</th>${cols.map(c=>`<th>${c[1]}</th>`).join("")}</tr></thead><tbody>`;
+R.forEach(r=>{h+=`<tr><td>${r.n}</td>`;cols.forEach(([k])=>{const vals=R.map(x=>x[k]).filter(x=>x!=null),v=r[k];
+ if(v==null){h+=`<td><span class="cell" style="background:#141c25;color:#8494a5">n/a</span></td>`;return}
+ const lo=Math.min(...vals),hi=Math.max(...vals),t=hi>lo?(v-lo)/(hi-lo):1;h+=`<td><span class="cell" style="background:${heat(t)}">${v.toFixed(k==="f"?1:2)}</span></td>`});h+="</tr>"});
+$("heat").innerHTML=h+"</tbody>";
+
+// ticker
+const tk=`<em>CRIT</em> ${AL[0][1]}   //   <em>CRIT</em> ${AL[1][1]}   //   `+V.map(v=>`<b>${v.k.toUpperCase()}</b> ${fmt(tot(v))} views`).join("   //   ")+`   //   <b>HOOK HOLD</b> ${stay.toFixed(1)}%   //   <b>INSTAGRAM</b> back online   //   `;
+$("tk").innerHTML=(tk+tk).replace(/   /g,"&nbsp;&nbsp;&nbsp;");
+
+// viewer grid: cycles through real per-100 readings
+const VG=[["#ff4d2e",31,"of 100 finish Chess on TikTok"],["#ffc34d",15,"of 100 finish Gaines on TikTok"],["#3ee6c4",67,"of 100 stay past the swipe on Flashlight (YT)"],["#ffc34d",62,"of 100 stay past the swipe on Gaines (YT)"],["#ff4d2e",61,"of 100 stay past the swipe on Chess (YT)"]];
+$("vg").innerHTML="<i></i>".repeat(100);const cells=[...$("vg").children];
+let vgi=0,vgT;
+const showVG=()=>{const [c,n,l]=VG[vgi%VG.length];$("vg").style.setProperty("--c",c);$("vgl").style.setProperty("--c",c);$("vgl").innerHTML=`<b>${n}</b> ${l}`;
+ cells.forEach((el,i)=>{el.classList.remove("on");if(i<n){if(still)el.classList.add("on");else setTimeout(()=>el.classList.add("on"),i*12*(oc?.4:1))}});vgi++};
+
+// canvases
+const fit=c=>{const r=c.getBoundingClientRect(),d=devicePixelRatio||1;c.width=r.width*d;c.height=r.height*d;const x=c.getContext("2d");x.setTransform(d,0,0,d,0,0);return [x,r.width,r.height]};
+const scope=$("scope"),radar=$("radar");let SC=fit(scope),RA=fit(radar);
+const ro=new ResizeObserver(()=>{SC=fit(scope);RA=fit(radar);if(still)frame(0)});ro.observe(scope);ro.observe(radar);
+
+// scope: start 100 → watched (YT avg %) → finished (TT). Beam sweeps, phosphor trails behind it.
+const ST=["start","watched","finished (TT)"];
+const lv=v=>[100,v.yt.pct,v.tt?v.tt.full:null];
+const drawScope=t=>{const [x,W,H]=SC;x.clearRect(0,0,W,H);const L=44,Rm=W<520?16:120,T=14,B=30,w=W-L-Rm,hh=H-T-B;
+ const X=i=>L+w*i/2,Y=p=>T+hh*(1-p/100);
+ x.strokeStyle="#1c2631";x.lineWidth=1;x.fillStyle="#8494a5";x.font="12px JetBrains Mono,monospace";
+ [0,25,50,75,100].forEach(p=>{x.beginPath();x.moveTo(L,Y(p));x.lineTo(L+w,Y(p));x.stroke();x.textAlign="right";x.fillText(p+"%",L-6,Y(p)+4)});
+ ST.forEach((s,i)=>{x.beginPath();x.setLineDash([3,4]);x.moveTo(X(i),T);x.lineTo(X(i),T+hh);x.stroke();x.setLineDash([]);x.textAlign=i?i===2?"right":"center":"left";x.fillText(W<520&&i===2?"finished":s,X(i),H-8)});
+ const beam=still?1:((t/1000*(oc?.9:.32))%1.25)/1.0;
+ V.forEach((v,k)=>{const L3=lv(v);x.strokeStyle=v.c;x.lineWidth=2.2;x.shadowColor=v.c;x.shadowBlur=10;x.beginPath();
+  const n=Math.floor(w*Math.min(beam,1)/2);
+  for(let px=0;px<=n;px++){const u=px*2/w*2,seg=Math.min(Math.floor(u),1),f=u-seg;const a=L3[seg],b=L3[seg+1];if(b==null&&f>0)break;const e=f<.5?2*f*f:1-(-2*f+2)**2/2;
+   const p=a+(b-a)*e+Math.sin(px*.6+t/90+k)*(.35+(oc?.9:0));px?x.lineTo(L+px*2,Y(p)):x.moveTo(L+px*2,Y(p))}
+  x.stroke();x.shadowBlur=0;
+  L3.forEach((p,i)=>{if(p==null||beam*2<i)return;x.fillStyle=v.c;x.beginPath();x.arc(X(i),Y(p),3.5,0,7);x.fill()});
+  if(beam>=1&&W>=520){const last=L3[2]??L3[1];x.fillStyle=v.c;x.textAlign="left";x.fillText(`${v.k} ${L3[2]??L3[1]}%${L3[2]==null?" (no TT)":""}`,L+w+(L3[2]==null?-w/2+8:8),Y(last)+4+(k===1?6:k===0?-4:0))}});
+ if(beam<1){x.strokeStyle="rgba(223,231,239,.55)";x.lineWidth=1;x.beginPath();x.moveTo(L+w*beam,T);x.lineTo(L+w*beam,T+hh);x.stroke()}
+ if(beam*2>=1){const lx=X(1),ly=Y(42);x.strokeStyle="#ff4d2e";x.lineWidth=1.5;x.setLineDash([4,3]);x.beginPath();x.arc(lx,ly,14,0,7);x.stroke();x.setLineDash([]);
+  if(Math.floor(t/400)%2||still){x.fillStyle="#ff4d2e";x.font="600 12px JetBrains Mono,monospace";x.textAlign="left";x.fillText("LEAK",lx+18,ly+4)}}};
+
+// radar: opportunities, near = urgent, size = expected payoff (our call)
+const OP=[[.08,.28,9,"Flashlight → TikTok","cheapest views: already made, never shown there"],[.3,.35,9,"Ep 4 → TikTok first","TT launched Chess 3.6× harder"],[.55,.5,6,"Flashlight → Reels","Instagram's back; slot is empty"],[.72,.45,5,"Read IG numbers","2 Reels unchecked since the ban"],[.9,.62,8,"Chess follow-up","3× Gaines's share rate"],[.18,.78,6,"Searchable titles","Gaines: 34.8% of TT views from search"],[.42,.86,3,"Pin comments","TT app; YT needs phone verify"]];
+let locked=-1;
+const drawRadar=t=>{const [x,W,H]=RA;x.clearRect(0,0,W,H);const r=Math.min(W,H)/2-6,ox=W/2,oy=H/2;
+ x.strokeStyle="#1c2631";x.lineWidth=1;for(let i=1;i<=4;i++){x.beginPath();x.arc(ox,oy,r*i/4,0,7);x.stroke()}
+ x.beginPath();x.moveTo(ox-r,oy);x.lineTo(ox+r,oy);x.moveTo(ox,oy-r);x.lineTo(ox,oy+r);x.stroke();
+ const a=still?-.5:(t/1000*(oc?2.4:.9))%(Math.PI*2);
+ if(!still&&x.createConicGradient){const gr=x.createConicGradient(a-1,ox,oy);gr.addColorStop(0,"rgba(62,230,196,0)");gr.addColorStop(.159,"rgba(62,230,196,.3)");gr.addColorStop(.16,"rgba(62,230,196,0)");x.fillStyle=gr;x.beginPath();x.arc(ox,oy,r,0,7);x.fill();
+  x.strokeStyle="#3ee6c4";x.beginPath();x.moveTo(ox,oy);x.lineTo(ox+Math.cos(a)*r,oy+Math.sin(a)*r);x.stroke()}
+ let best=-1,bd=9;
+ OP.forEach(([ba,bd0,sz,l],i)=>{const ang=ba*Math.PI*2,d=((a-ang)%(Math.PI*2)+Math.PI*2)%(Math.PI*2),al=still?1:Math.max(.18,1-d/3);if(d<bd){bd=d;best=i}
+  const bx=ox+Math.cos(ang)*bd0*r,by=oy+Math.sin(ang)*bd0*r,hot=bd0<.4;
+  x.fillStyle=hot?`rgba(255,77,46,${al})`:`rgba(255,195,77,${al})`;x.beginPath();x.arc(bx,by,sz*.55+2,0,7);x.fill();
+  if(d<.6&&!still){x.strokeStyle=hot?"#ff4d2e":"#ffc34d";x.beginPath();x.arc(bx,by,sz+6+d*20,0,7);x.stroke()}});
+ if(best!==locked&&!still){locked=best;const o=OP[best];$("lock").innerHTML=`<span>LOCK</span> ${o[3]}<br><span style="color:#8494a5;font-weight:400">${o[4]}</span>`}};
+if(still){$("lock").innerHTML=`<span>TOP</span> ${OP[0][3]}<br><span style="color:#8494a5;font-weight:400">${OP[0][4]}</span>`}
+const frame=t=>{drawScope(t);drawRadar(t)};
+
+// terminal
+const term=$("term");let q=[],typing=false,ai=0;
+const AUTO=[["c","$ ./overclock --sync youtube tiktok instagram"],["d","youtube ok · tiktok ok · instagram back online (not pulled)"],["c","$ ./scan --opportunities"],...OP.slice(0,3).map(o=>["w",`target: ${o[3]} · ${o[4]}`]),["c","$ ./diagnose --retention"],["g","hooks ok: 61–67% stay on all three"],["x","leak: gaines drops to 42% watched mid-video"],["g","patch: new event every 10–15 s in ep 4 (format rule B)"],["c","$ ./pipeline status"],["w","ep 4 every-lie-makes-you-shorter: rendering, critic gate next"],["c","$ ./overclock --boost algorithm"],["d","negotiating with the algorithm ... it wants a TikTok upload"]];
+const add=(c,t)=>{const p=document.createElement("p");p.className=c;p.textContent=t;term.appendChild(p);while(term.children.length>40)term.firstChild.remove();term.scrollTop=term.scrollHeight;return p};
+const pump=()=>{if(typing)return;if(!q.length)q.push(AUTO[ai++%AUTO.length]);
+ const [c,t]=q.shift();typing=true;const p=add(c+" cur","");let i=0;
+ const st=()=>{p.textContent=t.slice(0,++i);term.scrollTop=term.scrollHeight;if(i<t.length)setTimeout(st,(c==="c"?28:9)*(oc?.4:1));else{p.className=c;typing=false;setTimeout(pump,(c==="c"?400:700)*(oc?.4:1))}};st()};
+if(still)AUTO.forEach(l=>add(l[0],l[1]));
+const CMDS={
+ help:()=>[["d","commands: alerts · targets · status · reach · retention · ig · overclock · clear"]],
+ alerts:()=>AL.map(a=>[a[0]==="crit"?"x":a[0]==="warn"?"w":"g",`[${a[0]}] ${a[1]} · ${a[2]}`]),
+ targets:()=>OP.map(o=>["w",`${o[3]} · ${o[4]}`]),
+ status:()=>[["g",`${V.length} shorts live · ${fmt(reach)} views · ${fmt(likes)} likes`],["w","ep 4 rendering"],["g","instagram back online"]],
+ reach:()=>V.map(v=>["g",`${v.k.padEnd(11)} ${fmt(tot(v)).padStart(6)} views`]),
+ retention:()=>V.map(v=>[v.yt.pct<60?"x":"g",`${v.k.padEnd(11)} stayed ${v.yt.stay}% · watched ${v.yt.pct}%`]),
+ ig:()=>[["g","instagram/overclocked.productions back online"],["w","on Reels: gaines, chess · missing: flashlight · numbers not pulled"]],
+ overclock:()=>{toggle();return [[oc?"x":"g",oc?"overclock ENGAGED":"overclock disengaged"]]},
+ clear:()=>{term.innerHTML="";return []}
+};
+$("cmd").addEventListener("keydown",e=>{if(e.key!=="Enter")return;const v=e.target.value.trim().toLowerCase();e.target.value="";if(!v)return;
+ q=[];add("c","$ "+v);(CMDS[v]||(()=>[["x",`command not found: ${v} (try help)`]]))().forEach(l=>add(l[0],l[1]))});
+document.addEventListener("keydown",e=>{if(e.key==="/"&&document.activeElement!==$("cmd")){e.preventDefault();$("cmd").focus()}});
+
+// overclock
+const toggle=()=>{oc=!oc;document.body.classList.toggle("oc",oc);$("ocb").textContent=oc?"OVERCLOCK ENGAGED":"ENGAGE OVERCLOCK";$("ocb").setAttribute("aria-pressed",oc);clearInterval(vgT);if(!still)vgT=setInterval(showVG,(oc?2200:4500))};
+$("ocb").addEventListener("click",()=>{toggle();add(oc?"x":"g",oc?"overclock ENGAGED · everything to the red line":"overclock disengaged")});
+
+// clock + uptime
+const t0=Date.now(),p2=n=>String(n).padStart(2,"0");
+const clock=()=>{$("clk").textContent=new Date().toLocaleTimeString("en-US",{hour12:false});const s=Math.floor((Date.now()-t0)/1000);$("up").textContent=`uptime ${p2(s/3600|0)}:${p2(s/60%60|0)}:${p2(s%60)}`};clock();setInterval(clock,1000);
+
+const loop=t=>{if(!document.hidden)frame(t);requestAnimationFrame(loop)};
+
+// boot then start
+const BOOT=["OVERCLOCK OS v4.4.0","[ ok ] mounting telemetry bus","[ ok ] youtube uplink","[ ok ] tiktok uplink","[ ok ] instagram uplink (restored)","[ ok ] scanning for opportunities: "+OP.length+" targets","[warn] "+AL.filter(a=>a[0]==="crit").length+" critical alerts","welcome back, operator."];
+const start=()=>{$("boot").classList.add("done");document.querySelectorAll(".ring").forEach(r=>r.style.strokeDashoffset=0);showVG();
+ if(still){frame(0);return}
+ vgT=setInterval(showVG,4500);
+ const els=[...document.querySelectorAll("[data-n]")],dn=$("dn"),s0=performance.now();
+ const step=t=>{const k=Math.min((t-s0)/1500,1),e=1-(1-k)**3;els.forEach(el=>{const n=+el.dataset.n*e,u=el.dataset.u;el.textContent=(u==="+"?"+":"")+(+el.dataset.d?n.toFixed(1):fmt(n))+(u==="%"?"%":"")});dn.textContent=fmt(reach*e);if(k<1)requestAnimationFrame(step)};
+ requestAnimationFrame(step);requestAnimationFrame(loop);pump()};
+if(still)start();else{let i=0;const bl=$("bl");const nx=()=>{if(i<BOOT.length){bl.textContent+=(i?"\n":"")+BOOT[i++];setTimeout(nx,160)}else setTimeout(start,350)};nx();$("boot").addEventListener("click",()=>{i=BOOT.length})}
+
+document.addEventListener("pointermove",e=>{const p=e.target.closest(".pan");if(!p)return;const b=p.getBoundingClientRect();p.style.setProperty("--mx",e.clientX-b.left+"px");p.style.setProperty("--my",e.clientY-b.top+"px")});
+}
+</script>
+</body>
+</html>
