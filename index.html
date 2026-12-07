@@ -201,7 +201,7 @@ table.ht{border-collapse:collapse;width:100%;font:12px var(--mono)}
     <section class="pan s4" id="matrix" style="--dl:.8s">
       <div class="hd"><h2>Upload matrix</h2><span>where each short lives</span></div>
       <table class="mx" id="mx"></table>
-      <p class="sig"><b>▸</b> Flashlight, your best-held short, has two empty slots. Free views: it's already made.</p>
+      <p class="sig"><b>▸</b> Flashlight stays YouTube-only. Every newer short is on all three.</p>
     </section>
     <section class="pan s4" id="split-p" style="--dl:1.6s">
       <div class="hd"><h2>Platform multiplexer</h2><span>TT vs YT views</span></div>
@@ -233,7 +233,7 @@ table.ht{border-collapse:collapse;width:100%;font:12px var(--mono)}
 const V=[
  {name:"Chess LARP",k:"Chess",c:"#ff4d2e",yt:{v:1300,stay:61.3,avd:48,pct:64.2,likes:28,subs:3},tt:{v:4624,avg:35.91,full:31.3,likes:294,sh:52,sv:39,fol:3},ig:1},
  {name:"Gaines 2050",k:"Gaines",c:"#ffc34d",yt:{v:1100,stay:61.8,avd:33,pct:42,likes:14,subs:0},tt:{v:548,avg:23.77,full:14.5,likes:38,sh:2,sv:3,fol:0},ig:1},
- {name:"Flashlight",k:"Flashlight",c:"#3ee6c4",yt:{v:1300,stay:66.6,avd:55,pct:72,likes:25,subs:0},tt:null,ig:0}
+ {name:"Flashlight",k:"Flashlight",c:"#3ee6c4",yt:{v:1300,stay:66.6,avd:55,pct:72,likes:25,subs:0},tt:null,ig:0,skip:1}
 ];
 const $=id=>document.getElementById(id);
 const fmt=n=>Math.round(n).toLocaleString("en-US");
@@ -261,7 +261,6 @@ $("overview").innerHTML=K.map(([l,n,u,s,bars,h],i)=>{const m=Math.max(...bars.ma
 
 // alerts
 const AL=[
- ["crit","Flashlight missing on TikTok + Reels","best-held short (72% watched) · 20 YT views in last 48 h","matrix","matrix"],
  ["crit","Ep 4 launch route: TikTok first","TT gave Chess 3.6× YT's views · 99.2% from For You","split","split-p"],
  ["warn","Mid-video leak on Gaines","42% watched vs Flashlight 72% · hooks fine at 61–67%","scope","scope-p"],
  ["warn","Instagram numbers unread","2 Reels live, unchecked since the ban · Gaines had 58 likes","matrix","matrix"],
@@ -285,8 +284,8 @@ $("dial").innerHTML=g;
 $("leg").innerHTML=V.map(v=>`<span><i style="background:${v.c}"></i>${v.k} <b>${fmt(tot(v))}</b></span>`).join("");
 
 // upload matrix
-const mrow=(n,c,cells)=>`<tr><td><span style="color:${c}">■</span> ${n}</td>${cells.map(s=>s==="ok"?`<td class="ok">live</td>`:s==="gap"?`<td class="gap">missing</td>`:`<td class="qd">rendering</td>`).join("")}</tr>`;
-$("mx").innerHTML=`<tr><th>Short</th><th>YouTube</th><th>TikTok</th><th>Instagram</th></tr>`+V.map(v=>mrow(v.k,v.c,["ok",v.tt?"ok":"gap",v.ig?"ok":"gap"])).join("")+mrow("Ep 4","#8494a5",["qd","qd","qd"]);
+const mrow=(n,c,cells)=>`<tr><td><span style="color:${c}">■</span> ${n}</td>${cells.map(s=>s==="ok"?`<td class="ok">live</td>`:s==="gap"?`<td class="gap">missing</td>`:s==="na"?`<td style="color:var(--dim)">skipped</td>`:`<td class="qd">rendering</td>`).join("")}</tr>`;
+$("mx").innerHTML=`<tr><th>Short</th><th>YouTube</th><th>TikTok</th><th>Instagram</th></tr>`+V.map(v=>mrow(v.k,v.c,["ok",v.tt?"ok":v.skip?"na":"gap",v.ig?"ok":v.skip?"na":"gap"])).join("")+mrow("Ep 4","#8494a5",["qd","qd","qd"]);
 
 // split
 const mx=Math.max(...V.map(tot));
@@ -344,7 +343,7 @@ const drawScope=t=>{const [x,W,H]=SC;x.clearRect(0,0,W,H);const L=44,Rm=W<520?16
   if(Math.floor(t/400)%2||still){x.fillStyle="#ff4d2e";x.font="600 12px JetBrains Mono,monospace";x.textAlign="left";x.fillText("LEAK",lx+18,ly+4)}}};
 
 // radar: opportunities, near = urgent, size = expected payoff (our call)
-const OP=[[.08,.28,9,"Flashlight → TikTok","cheapest views: already made, never shown there"],[.3,.35,9,"Ep 4 → TikTok first","TT launched Chess 3.6× harder"],[.55,.5,6,"Flashlight → Reels","Instagram's back; slot is empty"],[.72,.45,5,"Read IG numbers","2 Reels unchecked since the ban"],[.9,.62,8,"Chess follow-up","3× Gaines's share rate"],[.18,.78,6,"Searchable titles","Gaines: 34.8% of TT views from search"],[.42,.86,3,"Pin comments","TT app; YT needs phone verify"]];
+const OP=[[.3,.35,9,"Ep 4 → TikTok first","TT launched Chess 3.6× harder"],[.72,.45,5,"Read IG numbers","2 Reels unchecked since the ban"],[.9,.62,8,"Chess follow-up","3× Gaines's share rate"],[.18,.78,6,"Searchable titles","Gaines: 34.8% of TT views from search"],[.42,.86,3,"Pin comments","TT app; YT needs phone verify"]];
 let locked=-1;
 const drawRadar=t=>{const [x,W,H]=RA;x.clearRect(0,0,W,H);const r=Math.min(W,H)/2-6,ox=W/2,oy=H/2;
  x.strokeStyle="#1c2631";x.lineWidth=1;for(let i=1;i<=4;i++){x.beginPath();x.arc(ox,oy,r*i/4,0,7);x.stroke()}
@@ -376,7 +375,7 @@ const CMDS={
  status:()=>[["g",`${V.length} shorts live · ${fmt(reach)} views · ${fmt(likes)} likes`],["w","ep 4 rendering"],["g","instagram back online"]],
  reach:()=>V.map(v=>["g",`${v.k.padEnd(11)} ${fmt(tot(v)).padStart(6)} views`]),
  retention:()=>V.map(v=>[v.yt.pct<60?"x":"g",`${v.k.padEnd(11)} stayed ${v.yt.stay}% · watched ${v.yt.pct}%`]),
- ig:()=>[["g","instagram/overclocked.productions back online"],["w","on Reels: gaines, chess · missing: flashlight · numbers not pulled"]],
+ ig:()=>[["g","instagram/overclocked.productions back online"],["w","on Reels: gaines, chess · numbers not pulled"]],
  overclock:()=>{toggle();return [[oc?"x":"g",oc?"overclock ENGAGED":"overclock disengaged"]]},
  clear:()=>{term.innerHTML="";return []}
 };
